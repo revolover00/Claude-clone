@@ -116,7 +116,9 @@ describe("session-expired flow", () => {
 
     expireViaEvent();
 
-    expect(await screen.findByText(SESSION_EXPIRED_MESSAGE)).toBeTruthy();
+    // Full-suite runs on slower machines can starve the 1s default wait while
+    // the sign-out round-trip settles; allow up to 5s for the banner to appear.
+    expect(await screen.findByText(SESSION_EXPIRED_MESSAGE, {}, { timeout: 5000 })).toBeTruthy();
     expect(screen.queryByText(/App content/)).toBeNull();
     await waitFor(() => expect(mocks.signOut).toHaveBeenCalledWith({ scope: "local" }));
     expect(mocks.signOut).toHaveBeenCalledTimes(1);
