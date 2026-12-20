@@ -20,7 +20,11 @@ describe("Bundled catalog integrity", () => {
       expect(p.vendor, `${p.id} vendor`).toBeTruthy();
       expect(p.docsUrl.startsWith("https://"), `${p.id} docsUrl`).toBe(true);
       expect(p.keyHelpUrl.startsWith("https://"), `${p.id} keyHelpUrl`).toBe(true);
-      expect(p.apiBase.startsWith("https://"), `${p.id} apiBase`).toBe(true);
+      // Local runtimes (Ollama) are served over plain http on localhost.
+      expect(
+        p.apiBase.startsWith("https://") || /^http:\/\/(localhost|127\.0\.0\.1)/.test(p.apiBase),
+        `${p.id} apiBase`
+      ).toBe(true);
       expect(["gemini", "openai"], `${p.id} apiStyle`).toContain(p.apiStyle);
       const chat = p.models.filter((m) => isChatCapable(m.kind));
       expect(chat.length, `${p.id} chat models`).toBeGreaterThanOrEqual(1);

@@ -19,12 +19,15 @@ export const providers: Record<string, Provider> = {
 
 for (const def of CATALOG_PROVIDERS) {
   if (providers[def.id]) continue;
+  // Ollama's server address is user-configurable (non-default host/port);
+  // the env value may be given with or without the /v1 suffix.
+  const envBase = def.id === "ollama" ? process.env.OLLAMA_BASE_URL?.replace(/\/+$/, "") : undefined;
   providers[def.id] = createOpenAICompatibleProvider({
     id: def.id,
     label: def.label,
     docsUrl: def.docsUrl,
     keyHelpUrl: def.keyHelpUrl,
-    apiBase: def.apiBase,
+    apiBase: envBase ? (envBase.endsWith("/v1") ? envBase : `${envBase}/v1`) : def.apiBase,
     validate: def.validate,
     // Used when a provider has no public /models endpoint: the probe sends the
     // provider's first bundled chat model so validation answers honestly.

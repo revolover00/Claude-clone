@@ -16,6 +16,7 @@ import { ROWS as MOONSHOT_ROWS } from "./providers/moonshotai";
 import { ROWS as ZAI_ROWS } from "./providers/zai";
 import { ROWS as PERPLEXITY_ROWS } from "./providers/perplexity";
 import { ROWS as OPENROUTER_ROWS } from "./providers/openrouter";
+import { ROWS as OLLAMA_ROWS } from "./providers/ollama";
 
 /**
  * Provider definitions bundled with the app.
@@ -51,6 +52,9 @@ const DEFINITIONS: DefinitionTuple[] = [
   ["zai", "Z.AI (GLM)", "Zhipu AI", "zai", "https://docs.z.ai/guides/overview/pricing", "https://z.ai/manage-apikey/apikey-list", "https://api.z.ai/api/paas/v4", "openai", "ZAI_API_KEY"],
   ["perplexity", "Perplexity", "Perplexity", "perplexity", "https://docs.perplexity.ai", "https://www.perplexity.ai/settings/api", "https://api.perplexity.ai", "openai", "PERPLEXITY_API_KEY", "chat"],
   ["openrouter", "OpenRouter", "OpenRouter", "openrouter", "https://openrouter.ai/models", "https://openrouter.ai/keys", "https://openrouter.ai/api/v1", "openai", "OPENROUTER_API_KEY"],
+  // Local runtime: the bundled keyEnv name is unused (Ollama ignores auth),
+  // kept to satisfy the KEY$ convention. apiBase is http on purpose.
+  ["ollama", "Ollama", "Ollama", "ollama", "https://docs.ollama.com", "https://ollama.com/download", "http://localhost:11434/v1", "openai", "OLLAMA_API_KEY"],
 ];
 
 const ROWS_BY_ID: Record<string, CatalogEntry[]> = {
@@ -69,6 +73,7 @@ const ROWS_BY_ID: Record<string, CatalogEntry[]> = {
   zai: ZAI_ROWS,
   perplexity: PERPLEXITY_ROWS,
   openrouter: OPENROUTER_ROWS,
+  ollama: OLLAMA_ROWS,
 };
 
 export function buildCatalogProviders(): CatalogProvider[] {

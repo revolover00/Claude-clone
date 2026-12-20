@@ -1,7 +1,7 @@
 /** Small provider traits kept outside the generated catalog data so chat stays light. */
 const OPENAI_COMPATIBLE = new Set([
   "openai", "xai", "mistral", "deepseek", "cerebras", "togetherai", "fireworks",
-  "nvidia", "qwen", "moonshotai", "zai", "perplexity",
+  "nvidia", "qwen", "moonshotai", "zai", "perplexity", "ollama",
 ]);
 const EXPERIMENTAL_EXEMPTIONS = new Set(["gemini", "google", "groq", "openrouter"]);
 

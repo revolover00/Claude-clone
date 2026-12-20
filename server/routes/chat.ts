@@ -82,7 +82,9 @@ router.post("/", async (req, res) => {
     const userId: string | undefined = (req as any).user?.id;
     const keyOrder = sanitizeKeyOrder(req.body.keyOrder);
     const keyCandidates = await listKeyCandidates(userId || "", provider, keyOrder);
-    const userKey = keyCandidates[0]?.key || null;
+    // Ollama runs locally and ignores Authorization headers, so chat works
+    // without a stored credential; every other provider still requires one.
+    const userKey = keyCandidates[0]?.key || (provider === "ollama" ? "ollama" : null);
     if (!userKey) {
       const providerLabel = getProvider(provider)?.label || provider;
       res.status(400).json({
