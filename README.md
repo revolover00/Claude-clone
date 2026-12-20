@@ -94,6 +94,7 @@ Every provider is bundled with its **original brand icon** and complete model li
 - **Interrupted reply recovery**: after a page reload, stale streaming state is cleared while any generated text is preserved; partial replies offer Continue and empty replies can be retried. Continuation includes the saved assistant text in model context. This is client-side recovery, not durable server-side resumption of the original SSE stream.
 - **Custom AI retry directives**: revise an answer with a natural-language instruction (for example, change its language, tone, or level of detail); the previous assistant response is included in context so the model can edit the actual answer rather than guess what it wrote.
 - **Visible AI tool activity**: watch skill and document tools start, finish, or fail in a compact, expandable timeline under the reply. The UI shows action names and status only—not private tool arguments or returned contents—and keeps completed activity with the message.
+- **MCP tool servers (Streamable HTTP)**: connect remote MCP servers in **Settings → MCP Servers** (name, URL, optional auth headers) and their tools are offered to the model on both chat transports — Gemini function-calling and the OpenAI-compatible tool loop — rendered in the same tool timeline, with the loop capped at 5 tool-calling rounds. A server that fails to connect degrades chat to a warning, never an error. Saved header values are encrypted at rest with `PROVIDER_KEY_ENCRYPTION_SECRET` (AAD `userId:mcp:serverId`) and never returned to clients; tool results are capped at 50,000 characters before entering a prompt and treated as untrusted data; servers are user-scoped with Supabase RLS. Servers that answer `401` can be authorized with **OAuth 2.1** (PKCE S256, RFC 8707 `resource`, dynamic client registration or a manual client id); access and refresh tokens are encrypted at rest, refreshed single-flight, and rotated when the authorization server issues a new one.
 - **Projects Workspace (`/projects/:id`)**:
   - Custom system instructions configured per project and automatically injected into every conversation started within the project.
   - Knowledge base supporting file uploads (`.txt`, `.md`, `.json`, code files) and text snippets.
@@ -173,11 +174,11 @@ mindmap
       utils — authFetch · supabase mock
     server.ts — Express 5 + Vite middleware
     server/
-      routes — chat · models · providers · catalog
+      routes — chat · models · providers · catalog · mcp
       lib/providers — gemini · openai · factory
       middleware — auth + rate limit
       lib — keyVault · streamChat
-    tests/ — 52 files · 362 specs
+    tests/ — 83 files · 461 specs
     docs/ — screenshots + guides
     scripts/ — screenshot-readme + catalog sync
 ```
@@ -199,6 +200,11 @@ All routes are same-origin under `/api`. 🔒 routes require a session (`require
 | `GET /api/catalog` | 🔒 | Full model-catalog browser payload |
 | `GET/POST/DELETE /api/memory…` | 🔒 | Personal memory CRUD + background extraction |
 | `GET /api/skills`, `POST /api/skills/…` | 🔒 | Skills list, instructions, source & toggle |
+| `GET/POST/PUT/DELETE /api/mcp…` | 🔒 | MCP server CRUD: list (with OAuth binding status), add, enable/disable, delete (headers are write-only) |
+| `POST /api/mcp/:id/test` | 🔒 | Connection test; returns the server's tool count on success |
+| `POST /api/mcp/:id/oauth/start` | 🔒 | Start MCP OAuth 2.1: returns the authorization URL to open in a browser |
+| `DELETE /api/mcp/:id/oauth` | 🔒 | Disconnect: delete the stored OAuth tokens for a server |
+| `GET /api/mcp/oauth/callback` | — | Public OAuth redirect target; the `state` parameter binds it to the user + server |
 | `POST /api/documents` | — | Document parsing (PDF / DOCX / PPTX / XLSX) |
 | `GET /api/auth/debug` | — | Auth diagnostics (always answers) |
 | `GET /api/health` | — | Liveness, auth mode, enabled models |
@@ -223,6 +229,7 @@ Create a `.env` file in the root directory (based on `.env.example`).
 | `NODE_ENV` | No | `development` | Set to `production` when building for deployment. |
 | `PROVIDER_KEY_ENCRYPTION_SECRET` | **Yes (production)** | unset | secret used to encrypt saved provider API keys at rest — any strong **non-empty** value works (it is normalized to a 32-byte key via SHA-256). Recommended: `openssl rand -base64 32` (or `openssl rand -hex 32`). The server **exits on boot** in production only when it is missing or empty. |
 | `PROVIDER_KEY_ENCRYPTION_SECRET_PREV` | No | unset | Previous secret, only needed during key rotation (old ciphertexts decrypt with it and re-encrypt with the primary). |
+| `PUBLIC_ORIGIN` | **Yes for MCP OAuth (production)** | `http://localhost:<PORT>` (outside production) | Public origin used to build the OAuth redirect URI (`<PUBLIC_ORIGIN>/api/mcp/oauth/callback`); must be HTTPS or a localhost origin. |
 
 ---
 
@@ -414,3 +421,4 @@ This application uses a full-stack architecture where `server.ts` hosts the Expr
    # Executes: NODE_ENV=production tsx server.ts
    ```
 4. **Environment Variables**: No AI key is required on the platform — users connect their own provider keys in Settings > Providers (see the note above). **One secret is mandatory in production**: `PROVIDER_KEY_ENCRYPTION_SECRET` (the server refuses to boot without it). Use any strong non-empty value — recommended: `openssl rand -base64 32` — and set it in your host's environment/dashboard before the first deploy. For local production-mode runs put it in `.env` (see `.env.example`).
+

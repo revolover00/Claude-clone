@@ -1,0 +1,12 @@
+packages:
+  - "."
+# Build-script approvals. `onlyBuiltDependencies` is read by pnpm 10;
+# `allowBuilds` by pnpm 11+. pnpm 9 runs all postinstalls by default.
+onlyBuiltDependencies:
+  - "@google/genai"
+  - esbuild
+  - protobufjs
+allowBuilds:
+  "@google/genai": true
+  esbuild: true
+  protobufjs: true
