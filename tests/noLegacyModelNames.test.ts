@@ -32,7 +32,9 @@ describe("Zero Fake Model Names Policy", () => {
     const violations: Array<{ file: string; line: number; text: string }> = [];
 
     for (const filePath of allFiles) {
-      const relativePath = path.relative(rootDir, filePath);
+      // Normalize separators so the alias-map exclusion below also matches on
+      // Windows, where path.relative() yields backslash-separated paths.
+      const relativePath = path.relative(rootDir, filePath).split(path.sep).join("/");
       const content = fs.readFileSync(filePath, "utf-8");
       const lines = content.split("\n");
 

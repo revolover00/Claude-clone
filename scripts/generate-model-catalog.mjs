@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Model catalog generator.
  *
