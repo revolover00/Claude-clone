@@ -32,7 +32,8 @@ describe("Bundled model catalog", () => {
       expect(provider.vendor.length).toBeGreaterThan(0);
       expect(provider.docsUrl).toMatch(/^https:\/\//);
       expect(provider.keyHelpUrl).toMatch(/^https:\/\//);
-      expect(provider.apiBase).toMatch(/^https:\/\//);
+      // Local runtimes (Ollama) are served over plain http on localhost.
+      expect(provider.apiBase).toMatch(/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1))/);
       expect(provider.keyEnv).toMatch(/KEY$/);
       expect(["gemini", "openai"]).toContain(provider.apiStyle);
     }

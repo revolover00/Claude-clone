@@ -22,6 +22,7 @@ export const PROVIDER_LABELS: Record<string, string> = {
   moonshotai: "Moonshot AI (Kimi)",
   zai: "Z.AI (GLM)",
   perplexity: "Perplexity",
+  ollama: "Ollama",
   app: "App models",
 };
 

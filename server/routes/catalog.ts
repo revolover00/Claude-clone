@@ -57,6 +57,8 @@ async function loadContext(req: AuthenticatedRequest) {
 
   const credentials = req.user?.id ? await listUserCredentials(req.user.id) : [];
   const connected = new Set(credentials.filter((c) => !c.status || c.status === "active").map((c) => c.provider));
+  // Local Ollama needs no credential, so its models are always selectable.
+  connected.add("ollama");
   const prefs = req.user?.id ? await getUserModelPrefsAll(req.user.id) : [];
   const prefMap = new Map(prefs.map((p) => [`${p.provider}:${p.model_id}`, p]));
   return { store, isAdmin, source, merged, connected, prefMap };
