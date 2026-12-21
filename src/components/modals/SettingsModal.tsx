@@ -5,9 +5,10 @@ import { useFocusTrap } from "../../utils/useFocusTrap";
 import { SETTINGS_TAB_EVENT } from "../../utils/settingsTab";
 import MemoryTab from "./MemoryTab";
 import SkillsTab from "./SkillsTab";
+import McpTab from "./McpTab";
 import AboutTab from "./AboutTab";
 
-const SETTINGS_TABS = ["general", "appearance", "data", "models", "memory", "skills", "providers", "about"] as const;
+const SETTINGS_TABS = ["general", "appearance", "data", "models", "memory", "skills", "mcp", "providers", "about"] as const;
 type SettingsTab = (typeof SETTINGS_TABS)[number];
 const ModelsTab = lazy(() => import("./ModelsTab"));
 
@@ -97,6 +98,7 @@ export default function SettingsModal() {
             <TabBtn id="data" label="Data" />
             <TabBtn id="memory" label="Memory" />
             <TabBtn id="skills" label="Skills" />
+            <TabBtn id="mcp" label="MCP Servers" />
             <TabBtn id="providers" label="Providers" />
             <TabBtn id="models" label="Model Catalog" />
             <TabBtn id="about" label="About" />
@@ -222,6 +224,7 @@ export default function SettingsModal() {
           {activeTab === "models" && <Suspense fallback={<div className="p-4 text-xs text-ink-muted">Loading model catalog...</div>}><ModelsTab /></Suspense>}
           {activeTab === "memory" && <MemoryTab />}
           {activeTab === "skills" && <SkillsTab />}
+          {activeTab === "mcp" && <McpTab />}
           {activeTab === "providers" && (
             <Suspense fallback={<div className="p-4 text-xs text-ink-muted">Loading providers...</div>}>
               <ProvidersSettingsView />

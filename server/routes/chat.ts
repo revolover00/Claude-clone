@@ -16,6 +16,7 @@ import {
 import { getProvider, isKnownProvider } from "../lib/providers";
 import { listKeyCandidates, markCredentialStatus, sanitizeKeyOrder } from "../lib/providers/keyRotation";
 import { geminiKeyFor } from "../lib/userAiKey";
+import { loadChatMcpIntegration, emitMcpWarnings } from "../lib/mcp/chatTools";
 
 const router = Router();
 
@@ -138,10 +139,11 @@ router.post("/", async (req, res) => {
       tools: DEFAULT_CHAT_TOOLS,
     };
 
-    let searchGroundingDisabledNotice = false;
-    if (webSearch && resolvedModel?.supports_search) {
-      searchGroundingDisabledNotice = true;
-    }
+    // User-configured MCP tools, collected once for both transports (null on failure).
+    const mcp = await loadChatMcpIntegration(userId, abortCtrl.signal);
+    if (mcp) config.tools = [...config.tools, mcp.geminiToolGroup];
+
+    const searchGroundingDisabledNotice = Boolean(webSearch && resolvedModel?.supports_search);
 
     const supportsThinking = modelSupportsReasoning(provider, modelId, resolvedModel);
     let thinkingDecision: any = null;
@@ -175,6 +177,7 @@ router.post("/", async (req, res) => {
       if (thinkingDecision) {
         res.write(`data: ${JSON.stringify({ thinkingPlan: thinkingDecision.plan })}\n\n`);
       }
+      emitMcpWarnings(res, mcp);
 
       const pAdapter = getProvider(provider);
       await pAdapter?.streamChat({
@@ -185,6 +188,7 @@ router.post("/", async (req, res) => {
         res,
         abortSignal: abortCtrl.signal,
         thinkingPlan: thinkingDecision?.plan,
+        ...(mcp ? mcp.openAiParams : {}),
         idleTimeoutMs: timeoutOverride,
         connectTimeoutMs: timeoutOverride,
         apiKeys: keyCandidates,
@@ -236,6 +240,7 @@ router.post("/", async (req, res) => {
     if (thinkingDecision) {
       res.write(`data: ${JSON.stringify({ thinkingPlan: thinkingDecision.plan })}\n\n`);
     }
+    emitMcpWarnings(res, mcp);
     if (extendedThinking && !supportsThinking) {
       res.write(`data: ${JSON.stringify({ warning: "This model doesn't support extended thinking" })}\n\n`);
     }
@@ -255,7 +260,10 @@ router.post("/", async (req, res) => {
       formattedMessages,
       config,
       idleTimeoutMs: timeoutOverride,
-      executeSkillFunctionCall,
+      executeSkillFunctionCall: (uid: string | undefined, call: any, state: any) =>
+        mcp
+          ? mcp.dispatchFunctionCall(uid, call, state, executeSkillFunctionCall)
+          : executeSkillFunctionCall(uid, call, state),
       runSkillToolStream: (mId: string, msgs: any[], cfg: any, call: any, result: string) =>
         runSkillToolStream(memoryKey || userKey, mId, msgs, cfg, call, result),
     });
