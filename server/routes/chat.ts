@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { mapGeminiError, formatMessage, buildSystemInstruction, startGeminiStream } from "../lib/gemini";
+import { mapGeminiError, formatMessage, buildSystemInstruction } from "../lib/gemini";
 import { getAvailableSkillsSummary } from "../lib/skills/db";
 import { executeSkillFunctionCall, runSkillToolStream } from "../lib/skills/toolLoop";
 import { getThinkingPlanAndConfig, modelSupportsReasoning, type RegisteredProviderId } from "../lib/thinkingRouter";
@@ -7,7 +7,12 @@ import { getModelsFromDB } from "../lib/modelsStore";
 import { normalizeSlug } from "../../src/shared/normalizeSlug";
 import { retrieveUserMemoryPrompt } from "../lib/chatMemory";
 import { createClient } from "@supabase/supabase-js";
-import { validateChatMessages, DEFAULT_CHAT_TOOLS, pumpGeminiStream } from "../lib/chatStreamHelpers";
+import {
+  validateChatMessages,
+  DEFAULT_CHAT_TOOLS,
+  pumpGeminiStream,
+  startGeminiStreamWithRotation,
+} from "../lib/chatStreamHelpers";
 import { getProvider, isKnownProvider } from "../lib/providers";
 import { listKeyCandidates, markCredentialStatus, sanitizeKeyOrder } from "../lib/providers/keyRotation";
 import { geminiKeyFor } from "../lib/userAiKey";
@@ -203,36 +208,17 @@ router.post("/", async (req, res) => {
     }
 
     // Default Gemini streaming path — rotate past spent keys before the stream opens.
-    let streamRes: any;
-    let lastErrInfo: any = null;
-    for (let i = 0; i < keyCandidates.length; i++) {
-      try {
-        streamRes = await startGeminiStream(keyCandidates[i].key, modelId, formattedMessages, config);
-        break;
-      } catch (err: any) {
-        const errInfo = mapGeminiError(err, modelId);
-        lastErrInfo = errInfo;
-        const credId = keyCandidates[i].id;
-        if (userId && credId) {
-          if (errInfo.status === 401 || errInfo.status === 403) {
-            await markCredentialStatus(userId, provider, credId, "invalid", errInfo.error);
-          } else if (errInfo.status === 402) {
-            await markCredentialStatus(userId, provider, credId, "exhausted", errInfo.error);
-          }
-        }
-        const rotate = [401, 402, 403, 429].includes(errInfo.status) && i < keyCandidates.length - 1;
-        if (!rotate) {
-          res.status(errInfo.status).json({
-            error: errInfo.error,
-            details: errInfo.details || errInfo.technical,
-            code: errInfo.code || errInfo.status,
-          });
-          return;
-        }
-      }
-    }
+    const { streamRes, finalError } = await startGeminiStreamWithRotation({
+      keyCandidates,
+      userId,
+      provider,
+      modelId,
+      formattedMessages,
+      config,
+      markCredentialStatus,
+    });
     if (!streamRes) {
-      const errInfo = lastErrInfo || { status: 500, error: "Provider stream failed to start" };
+      const errInfo = finalError || { status: 500, error: "Provider stream failed to start" };
       res.status(errInfo.status).json({
         error: errInfo.error,
         details: errInfo.details || errInfo.technical,

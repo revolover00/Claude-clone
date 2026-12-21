@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readWithIdleTimeout, STREAM_IDLE_TIMEOUT_MS } from "./providers/streamIdle";
+import { mapGeminiError, startGeminiStream } from "./gemini";
 
 export function validateChatMessages(messages: any[]): { error?: string; status?: number } {
   if (!messages || !Array.isArray(messages) || messages.length > 100) {
@@ -80,6 +81,62 @@ export const DEFAULT_CHAT_TOOLS = [
     ],
   },
 ];
+
+export interface GeminiStartupError {
+  status: number;
+  error: string;
+  details?: string;
+  technical?: string;
+  code?: string | number;
+}
+
+/**
+ * Opens the Gemini stream, rotating past invalid (401/403), exhausted (402)
+ * and rate-limited (429) keys BEFORE anything is streamed. Returns either a
+ * started stream or the mapped final error for the route to report.
+ */
+export async function startGeminiStreamWithRotation(opts: {
+  keyCandidates: Array<{ id?: string; key: string }>;
+  userId: string | undefined;
+  provider: string;
+  modelId: string;
+  formattedMessages: any[];
+  config: any;
+  markCredentialStatus: (
+    userId: string,
+    providerId: string,
+    id: string,
+    status: "invalid" | "exhausted",
+    reason: string
+  ) => Promise<void>;
+}): Promise<{ streamRes: any | null; finalError: GeminiStartupError | null }> {
+  let lastErrInfo: any = null;
+  for (let i = 0; i < opts.keyCandidates.length; i++) {
+    try {
+      const streamRes = await startGeminiStream(
+        opts.keyCandidates[i].key, opts.modelId, opts.formattedMessages, opts.config
+      );
+      return { streamRes, finalError: null };
+    } catch (err: any) {
+      const errInfo = mapGeminiError(err, opts.modelId);
+      lastErrInfo = errInfo;
+      const credId = opts.keyCandidates[i].id;
+      if (opts.userId && credId) {
+        if (errInfo.status === 401 || errInfo.status === 403) {
+          await opts.markCredentialStatus(opts.userId, opts.provider, credId, "invalid", errInfo.error);
+        } else if (errInfo.status === 402) {
+          await opts.markCredentialStatus(opts.userId, opts.provider, credId, "exhausted", errInfo.error);
+        }
+      }
+      const rotate = [401, 402, 403, 429].includes(errInfo.status) && i < opts.keyCandidates.length - 1;
+      if (!rotate) return { streamRes: null, finalError: errInfo };
+    }
+  }
+  return {
+    streamRes: null,
+    finalError: lastErrInfo || { status: 500, error: "Provider stream failed to start" },
+  };
+}
 
 export interface PumpGeminiStreamParams {
   res: any;
